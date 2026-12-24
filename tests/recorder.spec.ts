@@ -45,6 +45,30 @@ test("logs a rest as a hover with a time span, and ignores passing over", async 
   expect(hovers[1]!.startMs).toBeGreaterThanOrEqual(hovers[0]!.endMs);
 });
 
+test("ignores empty space, and joins a hover the pointer briefly slipped off", async ({ page }) => {
+  await page.mouse.move(600, 790); // page background
+  await page.waitForTimeout(400);
+  const pay = page.locator("#pay");
+  await pay.hover();
+  await page.waitForTimeout(350);
+  const box = (await pay.boundingBox())!;
+  await page.mouse.move(box.x + box.width + 40, box.y + 10);
+  await page.waitForTimeout(50);
+  await pay.hover();
+  await page.waitForTimeout(350);
+  const hovers = (await stop(page)).events.filter((e) => e.type === "hover");
+  expect(hovers.map((h) => h.target.label)).toEqual(["Pay now"]);
+});
+
+test("a field and its label are one target", async ({ page }) => {
+  await page.getByText("Address", { exact: true }).hover();
+  await page.waitForTimeout(350);
+  await page.locator("[name=address]").hover();
+  await page.waitForTimeout(350);
+  const hovers = (await stop(page)).events.filter((e) => e.type === "hover");
+  expect(hovers.map((h) => [h.target.tag, h.target.label])).toEqual([["input", "Address"]]);
+});
+
 test("a label click is logged once, on its control", async ({ page }) => {
   await page.getByText("This is a gift").click();
   await expect(page.locator("[name=gift]")).toBeChecked();

@@ -1,7 +1,7 @@
-import { describe, meaningfulElement } from "./describe.ts";
-import type { ElementTarget, PointerRecord, Recording } from "./types.ts";
+import { describe, isBackground, meaningfulElement } from "./describe.ts";
+import type { ElementTarget, HoverEvent, PointerRecord, Recording } from "./types.ts";
 
-/** Shorter hovers are the pointer passing through, not pointing. */
+/** Shorter hovers are the pointer passing through, and shorter gaps are it slipping off for a moment. */
 const DWELL_MS = 200;
 
 interface OpenHover {
@@ -20,6 +20,7 @@ export class Recorder {
   private origin = 0;
   private events: PointerRecord[] = [];
   private hover: OpenHover | null = null;
+  private lastHover: { element: Element; record: HoverEvent } | null = null;
   private listeners: AbortController | null = null;
 
   /** @param ignored Pointnote's own UI, which must not show up in the session. */
@@ -36,6 +37,7 @@ export class Recorder {
     this.startedAt = new Date();
     this.origin = performance.now();
     this.events = [];
+    this.lastHover = null;
     this.listeners = new AbortController();
     // Capture on window runs before any stopPropagation() in the app.
     const options = { capture: true, passive: true, signal: this.listeners.signal };
@@ -69,7 +71,8 @@ export class Recorder {
     const element = this.elementFrom(event);
     if (!element) return;
     // The browser sends a second click to a label's control. Keep only that one.
-    if (element instanceof HTMLLabelElement && element.control) return;
+    const label = (event.target as Element).closest("label");
+    if (label?.control === element && !element.contains(event.target as Element)) return;
     this.events.push({ type: "click", startMs: this.now(), path: location.pathname, target: describe(element) });
   }
 
@@ -84,7 +87,7 @@ export class Recorder {
       path: location.pathname,
       target: null,
       timer: window.setTimeout(() => {
-        if (element.isConnected) hover.target = describe(element);
+        if (element.isConnected && !isBackground(element)) hover.target = describe(element);
       }, DWELL_MS),
     };
     this.hover = hover;
@@ -92,10 +95,18 @@ export class Recorder {
 
   private closeHover(): void {
     if (!this.hover) return;
-    const { startMs, path, target, timer } = this.hover;
+    const { element, startMs, path, target, timer } = this.hover;
     clearTimeout(timer);
     this.hover = null;
-    if (target) this.events.push({ type: "hover", startMs, endMs: this.now(), path, target });
+    if (!target) return;
+    const last = this.lastHover;
+    if (last?.element === element && startMs - last.record.endMs < DWELL_MS) {
+      last.record.endMs = this.now();
+      return;
+    }
+    const record: HoverEvent = { type: "hover", startMs, endMs: this.now(), path, target };
+    this.events.push(record);
+    this.lastHover = { element, record };
   }
 
   private elementFrom(event: Event): Element | null {

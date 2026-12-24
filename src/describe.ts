@@ -7,9 +7,18 @@ const UNREADABLE =
   "input, textarea, select, script, style, [contenteditable]:not([contenteditable=false]), [data-pointnote-private]";
 const MAX_LABEL = 80;
 
-/** Pointing at an icon inside a button means pointing at the button. */
+/** Pointing at an icon inside a button means the button, and at a field's label means the field. */
 export function meaningfulElement(element: Element): Element {
-  return element.closest(INTERACTIVE) ?? element;
+  const interactive = element.closest(INTERACTIVE);
+  if (interactive instanceof HTMLLabelElement && interactive.control) return interactive.control;
+  return interactive ?? element;
+}
+
+/** Empty space around the content, where the pointer rests without pointing at anything. */
+export function isBackground(element: Element): boolean {
+  if (element.matches(INTERACTIVE)) return false;
+  const { width, height } = element.getBoundingClientRect();
+  return width * height > (window.innerWidth * window.innerHeight) / 2;
 }
 
 export function describe(element: Element): ElementTarget {
