@@ -1,0 +1,25 @@
+{
+  "name": "pointnote",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Talk through your running web app and turn each remark into a task for Claude Code.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "setup": "node src/server/cli.ts setup",
+    "dev": "npm run build && node src/server/cli.ts --demo",
+    "start": "npm run build && node src/server/cli.ts",
+    "build": "esbuild src/index.ts --bundle --minify --outfile=dist/pointnote.js",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}
