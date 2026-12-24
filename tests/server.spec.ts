@@ -5,17 +5,18 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { splitSpeech } from "../src/server/speech.ts";
 import { createPointnoteServer } from "../src/server/http.ts";
 import { downloadModel } from "../src/server/model.ts";
-import { parseWords, transcribe } from "../src/server/whisper.ts";
-import type { Word } from "../src/types.ts";
+import { readText, transcribe } from "../src/server/whisper.ts";
+import type { Remark } from "../src/types.ts";
 
 const TOKEN = "t".repeat(43);
 const WAV = Buffer.from("RIFF----WAVE");
 const good = { authorization: `Bearer ${TOKEN}`, "content-type": "audio/wav", origin: "http://localhost:3000" };
 
 let server: Server;
-let work: (wav: Buffer) => Promise<Word[]>;
+let work: (wav: Buffer) => Promise<Remark[]>;
 
 const listen = (s: Server) =>
   new Promise<string>((resolve) =>
@@ -45,7 +46,7 @@ test.afterEach(() => server.close());
 test("accepts a local page that has the token", async () => {
   const response = await post(url, good);
   expect(response).toMatchObject({ status: 200, cors: "http://localhost:3000" });
-  expect(JSON.parse(response.body).words).toHaveLength(1);
+  expect(JSON.parse(response.body).remarks).toHaveLength(1);
 });
 
 for (const [name, headers, status] of [
@@ -84,18 +85,59 @@ test("runs one transcription at a time and recovers after a failure without leak
   expect((await post(url, good)).status).toBe(200);
 });
 
+/** Builds a recording from [milliseconds, loudness] parts, on top of steady background noise. */
+function recording(parts: [ms: number, level: number][], noise = 30): Buffer {
+  const samples = parts.flatMap(([ms, level]) =>
+    Array.from({ length: ms * 16 }, (_, i) => level * Math.sin(i / 6) + noise * Math.sin(i * 1.7)));
+  const wav = Buffer.alloc(44 + samples.length * 2);
+  wav.write("RIFF", 0, "latin1");
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(16000, 24);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36, "latin1");
+  samples.forEach((sample, i) => wav.writeInt16LE(Math.round(sample), 44 + i * 2));
+  return wav;
+}
+const times = (wav: Buffer) => splitSpeech(wav).map(({ startMs, endMs }) => [startMs, endMs]);
+
+test("cuts speech at pauses, but not between words", () => {
+  const wav = recording([[1000, 0], [600, 5000], [300, 0], [500, 5000], [1500, 0], [800, 3000], [500, 0]]);
+  expect(times(wav)).toEqual([[1000, 2400], [3900, 4700]]);
+});
+
+test("copes with quiet speech, background noise, mouse clicks and no pauses at all", () => {
+  expect(times(recording([[1000, 0], [600, 400], [1000, 0]]))).toEqual([[1000, 1600]]);
+  expect(times(recording([[1000, 0], [600, 6000], [1000, 0]], 400))).toEqual([[1000, 1600]]);
+  expect(times(recording([[1000, 0], [40, 8000], [1000, 0]]))).toEqual([]);
+  expect(times(recording([[3000, 0]]))).toEqual([]);
+  expect(times(recording([[3000, 5000]]))).toEqual([[0, 3000]]);
+});
+
+test("refuses audio in another format", () => {
+  const wav = recording([[1000, 5000]]);
+  wav.writeUInt32LE(48000, 24);
+  expect(() => splitSpeech(wav)).toThrow("16 kHz");
+  expect(() => splitSpeech(Buffer.from("RIFF"))).toThrow("16 kHz");
+});
+
 test("deletes the audio even when whisper.cpp fails", async () => {
   const leftovers = () => readdirSync(tmpdir()).filter((name) => name.startsWith("pointnote-"));
   const before = leftovers();
   const whisperPath = fileURLToPath(new URL("fake-whisper.mjs", import.meta.url));
-  await expect(transcribe(Buffer.from("broken"), { whisperPath, modelPath: "", signal: new AbortController().signal })).rejects.toThrow();
+  const options = { whisperPath, modelPath: "", signal: new AbortController().signal };
+  const wav = recording([[500, 0], [600, 5000], [1000, 0], [600, 5000]]);
+  expect(await transcribe(wav, options)).toHaveLength(2);
+  process.env.FAKE_WHISPER_FAILS = "1";
+  try {
+    await expect(transcribe(wav, options)).rejects.toThrow("asked to fail");
+  } finally {
+    delete process.env.FAKE_WHISPER_FAILS;
+  }
   expect(leftovers()).toEqual(before);
 });
 
-test("reads word times and drops non-speech markers", () => {
-  const segment = (text: string, from: number, to: number) => ({ text, offsets: { from, to } });
-  expect(parseWords({ transcription: [segment("", 0, 0), segment(" [BLANK_AUDIO]", 0, 90), segment(" button,", 90, 400)] }))
-    .toEqual([{ text: "button,", startMs: 90, endMs: 400 }]);
+test("joins text and drops non-speech markers", () => {
+  expect(readText({ transcription: [{ text: " [BLANK_AUDIO]" }, { text: " Fix this." }, { text: " And that." }] })).toBe("Fix this. And that.");
 });
 
 test("installs a model only when its checksum matches", async ({}, info) => {

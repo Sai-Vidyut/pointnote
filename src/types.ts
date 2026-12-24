@@ -29,8 +29,8 @@ export interface HoverEvent extends BaseEvent {
 
 export type PointerRecord = ClickEvent | HoverEvent;
 
-/** One spoken word, on the same clock as the pointer events. */
-export interface Word {
+/** Something said between two pauses, on the same clock as the pointer events. */
+export interface Remark {
   text: string;
   startMs: number;
   endMs: number;
@@ -42,8 +42,8 @@ export interface Session {
   durationMs: number;
   events: PointerRecord[];
   /** Null when transcription failed. Empty when nothing was said. */
-  words: Word[] | null;
+  remarks: Remark[] | null;
 }
 
 /** The pointer half of a session, before speech is added. */
-export type Recording = Omit<Session, "words">;
+export type Recording = Omit<Session, "remarks">;

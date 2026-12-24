@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from "node:http";
-import type { Word } from "../types.ts";
+import type { Remark } from "../types.ts";
 
 /** A little over ten minutes of 16 kHz mono WAV. */
 const MAX_BODY_BYTES = 20 * 1024 * 1024;
@@ -12,7 +12,7 @@ export interface ServerOptions {
   script: string;
   /** Demo page to serve at "/", if any. */
   demo?: string;
-  transcribe: (wav: Buffer) => Promise<Word[]>;
+  transcribe: (wav: Buffer) => Promise<Remark[]>;
 }
 
 /** An error whose message is safe to show in the browser. */
@@ -54,7 +54,7 @@ export function createPointnoteServer({ token, script, demo, transcribe }: Serve
       try {
         const wav = await readBody(request);
         if (wav.toString("latin1", 0, 4) !== "RIFF") throw new HttpError(400, "That is not a WAV file.");
-        send(response, 200, "application/json", JSON.stringify({ words: await transcribe(wav) }));
+        send(response, 200, "application/json", JSON.stringify({ remarks: await transcribe(wav) }));
       } finally {
         busy = false;
       }

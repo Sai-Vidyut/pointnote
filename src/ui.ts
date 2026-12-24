@@ -1,7 +1,7 @@
 import { type Transcribe, PointnoteError } from "./api.ts";
 import { type AudioCapture, captureAudio } from "./audio.ts";
 import { Recorder } from "./recorder.ts";
-import type { Session, Word } from "./types.ts";
+import type { Session, Remark } from "./types.ts";
 
 /** Keeps the upload under the server's size limit. */
 const MAX_RECORDING_MS = 10 * 60 * 1000;
@@ -74,7 +74,7 @@ export function mount(transcribe: Transcribe, onSession: (session: Session) => v
       setState("idle", microphoneMessage(error));
       return;
     }
-    // Started straight after the audio so words and clicks share one clock.
+    // Started straight after the audio so remarks and clicks share one clock.
     recorder.start();
     startedAt = performance.now();
     ticker = window.setInterval(render, 1000);
@@ -88,17 +88,17 @@ export function mount(transcribe: Transcribe, onSession: (session: Session) => v
     clearTimeout(limit);
     const recording = recorder.stop();
     setState("transcribing");
-    let words: Word[] | null = null;
+    let remarks: Remark[] | null = null;
     let note = "";
     try {
-      words = await transcribe(await audio.stop());
-      if (words.length === 0) note = "No speech heard. Check that the right microphone is selected.";
+      remarks = await transcribe(await audio.stop());
+      if (remarks.length === 0) note = "No speech heard. Check that the right microphone is selected.";
     } catch (error) {
       note = error instanceof PointnoteError ? error.message : "The audio could not be processed.";
     }
     audio = null;
     setState("idle", note);
-    onSession({ ...recording, words });
+    onSession({ ...recording, remarks });
   };
 
   button.addEventListener("click", () => {

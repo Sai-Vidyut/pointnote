@@ -10,7 +10,9 @@
 
 **Clicks still reach the app.** You can use the app normally while talking. The cost is that clicking "Delete" really deletes.
 
-**whisper.cpp, not the browser's speech recognition.** Audio stays on your computer and every word has a time. The cost is an extra install and a 142 MB model.
+**whisper.cpp, not the browser's speech recognition.** Audio stays on your computer. The cost is an extra install and a 142 MB model.
+
+**Times come from pauses in the audio, not from whisper.cpp.** Its word times are estimated from word length: in a real test it said one word lasted nine seconds. The cost is that two remarks without a pause of about 0.7 seconds between them count as one.
 
 **The browser converts the audio.** It can already decode and resample, so nobody has to install ffmpeg.
 

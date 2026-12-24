@@ -5,7 +5,7 @@
 ```
 browser                                       your computer
 pointer -> recorder.ts --------------------------> Session -> "pointnote:session"
-mic -> audio.ts -> WAV -> POST /transcribe -> whisper.cpp -> words --^
+mic -> audio.ts -> WAV -> POST /transcribe -> cut at pauses -> whisper.cpp -> remarks --^
 ```
 
 | File | Responsibility |
@@ -17,15 +17,16 @@ mic -> audio.ts -> WAV -> POST /transcribe -> whisper.cpp -> words --^
 | `src/api.ts` | Calls the local server |
 | `src/ui.ts` | The record button and its states |
 | `src/server/http.ts` | Endpoints and access checks |
-| `src/server/whisper.ts` | Runs whisper.cpp and reads its word times |
+| `src/server/speech.ts` | Finds speech and cuts it at pauses |
+| `src/server/whisper.ts` | Runs whisper.cpp on each cut |
 | `src/server/model.ts` | Downloads and verifies the speech model |
 | `src/server/cli.ts`, `config.ts` | Commands, settings and the token |
 
-The pointer log starts as soon as the audio does, so words and clicks share one clock. In the tests a sound lands about 70 ms after its click.
+The pointer log starts as soon as the audio does, so remarks and clicks share one clock. In the tests a sound lands about 70 ms after its click.
 
 ## API
 
-`POST /transcribe` takes `Authorization: Bearer <token>`, `Content-Type: audio/wav` and up to 20 MB, and returns `{ "words": [{ "text", "startMs", "endMs" }] }`. Errors return `{ "error": "message" }` with 400, 401, 403, 413, 415, 429 or 500.
+`POST /transcribe` takes `Authorization: Bearer <token>`, `Content-Type: audio/wav` and up to 20 MB, and returns `{ "remarks": [{ "text", "startMs", "endMs" }] }`. Errors return `{ "error": "message" }` with 400, 401, 403, 413, 415, 429 or 500.
 
 ## Access checks
 

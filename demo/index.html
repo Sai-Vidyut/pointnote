@@ -60,8 +60,8 @@
   document.querySelector("#pay").addEventListener("click", (event) => event.stopPropagation());
   window.addEventListener("pointnote:session", (event) => {
     const said = document.querySelector("#said");
-    said.hidden = !event.detail.words?.length;
-    said.textContent = `You said: ${event.detail.words?.map((word) => word.text).join(" ")}`;
+    said.hidden = !event.detail.remarks?.length;
+    said.textContent = `You said: ${event.detail.remarks?.map((remark) => remark.text).join(" ")}`;
     document.querySelector("#output").textContent = JSON.stringify(event.detail, null, 2);
   });
 </script>

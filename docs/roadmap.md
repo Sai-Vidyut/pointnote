@@ -3,7 +3,7 @@
 ## MVP
 
 - [x] **1. Record** clicks and hovers. Check: 10 clicks, 10 correct elements.
-- [x] **2. Transcribe** speech locally with word timestamps. Still to check with a real voice: technical words come through.
+- [x] **2. Transcribe** speech locally with a time for each remark. Still to check with a real voice: technical words come through.
 - [ ] **3. Match** each remark to an element. Check: at least 8 of 10 remarks match.
 - [ ] **4. Export** tasks to Claude Code over MCP. Check: it fixes three tasks in the demo.
 

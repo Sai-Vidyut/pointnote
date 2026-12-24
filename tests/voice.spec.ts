@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { recordButton, start, stop } from "./page.ts";
 
-test("words and clicks share one clock", async ({ page }) => {
+test("remarks and clicks share one clock", async ({ page }) => {
   // Replaces the microphone with one that beeps at the moment #pay is clicked.
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = async () => {
@@ -20,16 +20,16 @@ test("words and clicks share one clock", async ({ page }) => {
   });
   await page.goto("/");
   await start(page);
-  for (const wait of [700, 900, 1100]) {
+  for (const wait of [700, 1200, 1400]) {
     await page.waitForTimeout(wait);
     await page.locator("#pay").click();
   }
   await page.waitForTimeout(500);
-  const { events, words } = await stop(page);
+  const { events, remarks } = await stop(page);
 
   const clicks = events.filter((e) => e.type === "click").map((e) => e.startMs);
-  expect(words).toHaveLength(3);
-  const gaps = words!.map((word, i) => word.startMs - clicks[i]!);
+  expect(remarks).toHaveLength(3);
+  const gaps = remarks!.map((remark, i) => remark.startMs - clicks[i]!);
   console.log("beep minus click, ms:", gaps);
   for (const gap of gaps) expect(Math.abs(gap)).toBeLessThan(150);
   await expect(page.locator("#said")).toHaveText("You said: beep beep beep");
@@ -51,7 +51,7 @@ test("keeps the clicks when transcription fails", async ({ page }) => {
   await start(page);
   await page.locator("#pay").click();
   const session = await stop(page);
-  expect(session.words).toBeNull();
+  expect(session.remarks).toBeNull();
   expect(session.events.some((e) => e.type === "click")).toBe(true);
   await expect(page.getByRole("status")).toContainText("Can't reach the Pointnote server");
 });

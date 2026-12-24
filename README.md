@@ -15,7 +15,7 @@ npm run setup              # downloads the English speech model, 142 MB, once
 npm run dev
 ```
 
-Open http://127.0.0.1:4747, press **Record walkthrough**, talk while you click around, then press **Stop recording**.
+Open http://127.0.0.1:4747, press **Record walkthrough**, talk while you point at things, pausing for a second between remarks, then press **Stop recording**.
 
 ## Use it in your own app
 

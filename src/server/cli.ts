@@ -20,6 +20,15 @@ async function setup(): Promise<void> {
   console.log("Ready.");
 }
 
+/** Transcribes one file from the terminal, to try out a model or a recording. */
+async function transcribeFile(path: string): Promise<void> {
+  const remarks = await transcribe(await readFile(path), { ...config, signal: new AbortController().signal });
+  for (const { startMs, endMs, text } of remarks) {
+    console.log(`${(startMs / 1000).toFixed(1)}s to ${(endMs / 1000).toFixed(1)}s  ${text}`);
+  }
+  if (remarks.length === 0) console.log("No speech heard.");
+}
+
 async function checkWhisper(): Promise<void> {
   try {
     await promisify(execFile)(config.whisperPath, ["--help"]);
@@ -68,7 +77,8 @@ function fail(error: unknown): void {
   process.exitCode = 1;
 }
 
-const [command] = process.argv.slice(2);
+const [command, path] = process.argv.slice(2);
 if (command === "setup") setup().catch(fail);
+else if (command === "transcribe" && path) transcribeFile(path).catch(fail);
 else if (command === undefined || command === "--demo") serve(command === "--demo").catch(fail);
-else fail(`Unknown command "${command}". Use: setup, --demo, or nothing.`);
+else fail(`Unknown command "${command}". Use: setup, transcribe <file.wav>, --demo, or nothing.`);
