@@ -1,0 +1,49 @@
+/** What the user was pointing at. Never contains anything typed into the page. */
+export interface ElementTarget {
+  /** CSS selector that matched exactly this element when it was captured. */
+  selector: string;
+  tag: string;
+  role: string | null;
+  /** Short human-readable name, or null when there is none or it is private. */
+  label: string | null;
+  /** Viewport position and size in CSS pixels. */
+  rect: { x: number; y: number; width: number; height: number };
+}
+
+interface BaseEvent {
+  /** Milliseconds since recording started. */
+  startMs: number;
+  /** Page path without the query string or hash, which can hold tokens. */
+  path: string;
+  target: ElementTarget;
+}
+
+export interface ClickEvent extends BaseEvent {
+  type: "click";
+}
+
+export interface HoverEvent extends BaseEvent {
+  type: "hover";
+  endMs: number;
+}
+
+export type PointerRecord = ClickEvent | HoverEvent;
+
+/** One spoken word, on the same clock as the pointer events. */
+export interface Word {
+  text: string;
+  startMs: number;
+  endMs: number;
+}
+
+export interface Session {
+  version: 1;
+  startedAt: string;
+  durationMs: number;
+  events: PointerRecord[];
+  /** Null when transcription failed. Empty when nothing was said. */
+  words: Word[] | null;
+}
+
+/** The pointer half of a session, before speech is added. */
+export type Recording = Omit<Session, "words">;
