@@ -2,7 +2,7 @@
 
 **Script tag, not a browser extension.** Works in any browser with no store review. The cost is adding one line to the app you are working on.
 
-**No npm runtime dependencies or UI framework.** The browser script runs inside other people's apps, so it stays small and cannot clash with their React version. TypeScript, esbuild and Playwright are development-only.
+**Nothing extra on your page, and one bundled server file.** The browser script runs inside other people's apps, so it has no dependencies and cannot clash with their React version. The server uses the official MCP SDK and Zod, bundled at build time.
 
 **Hovers as well as clicks.** People often point at a thing while talking without clicking it. Hovers have a start and end so they can be compared with when a sentence was spoken.
 
@@ -17,3 +17,7 @@
 **The browser converts the audio.** It can already decode and resample, so nobody has to install ffmpeg.
 
 **A token that is kept between runs.** A new token each time would mean editing your app's script tag every time you start the server.
+
+**Tasks are files, one each.** The server that adds tasks and the process Claude Code starts are separate. With one file per task they need no locking, and Claude Code can read tasks while the server is off.
+
+**Simple weights, not a language model, for matching.** It is instant, free and explainable, and close calls are passed to Claude Code, which can read the code before deciding.

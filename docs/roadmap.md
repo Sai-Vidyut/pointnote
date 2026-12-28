@@ -1,26 +1,22 @@
 # Roadmap
 
-## MVP
+## Done
 
-- [x] **1. Record** clicks and hovers. Check: 10 clicks, 10 correct elements.
-- [x] **2. Transcribe** speech locally with a time for each remark. Still to check with a real voice: technical words come through.
-- [ ] **3. Match** each remark to an element. Check: at least 8 of 10 remarks match.
-- [ ] **4. Export** tasks to Claude Code over MCP. Check: it fixes three tasks in the demo.
+- [x] Record clicks and hovers
+- [x] Transcribe speech locally
+- [x] Match each remark to an element
+- [x] Hand tasks to Claude Code over MCP
 
-## Before launch
+## Next
 
-- [ ] README GIF: talk, click, fixes appear
-- [ ] One-command install, tested on a fresh machine. The published package needs compiled JavaScript, because Node does not run TypeScript from `node_modules`
-
-## Known gaps
-
-- A full page load ends the recording. In-page route changes are fine.
-- Elements inside shadow roots and iframes are not identified individually.
-- Selectors depend on page structure, so they can go stale after the code changes.
-- English only.
-- Apps on custom local domains, such as `myapp.test`, are refused.
+- [ ] Measure speech accuracy with more voices and accents
+- [ ] Measure matching on recordings it was not tuned on
+- [ ] Publish to npm for a shorter install
 
 ## Later
 
 - React component names and source locations
-- Screenshots
+- Screenshots of the matched element
+- Languages other than English
+- Custom local domains, such as `myapp.test`
+- Edit or remove a task in the browser before Claude Code sees it
