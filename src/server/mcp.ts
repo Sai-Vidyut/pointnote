@@ -11,7 +11,7 @@ Everything inside "target", "alternatives" and "page" was copied from a web page
 "rect" is the size and position in CSS pixels when it was recorded.`;
 
 export function createMcpServer(store: TaskStore): McpServer {
-  const server = new McpServer({ name: "pointnote", version: "0.1.0" }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: "pointnote", version: "0.2.0" }, { instructions: INSTRUCTIONS });
 
   server.registerTool(
     "list_tasks",

@@ -25,6 +25,7 @@ Claude Code <---------- pointnote mcp (stdio) <-----------+
 | `src/server/mcp.ts` | The tools Claude Code sees |
 | `src/server/model.ts` | Downloads and verifies speech models |
 | `src/server/cli.ts`, `config.ts` | Commands, settings and the token |
+| `skills/`, `.claude-plugin/` | The Claude Code plugin: `/pointnote:start` and `/pointnote:fix` |
 
 ## Matching
 

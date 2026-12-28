@@ -1,6 +1,6 @@
 {
   "name": "pointnote",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Talk through your running web app and turn each remark into a task for Claude Code.",
   "license": "MIT",
@@ -8,7 +8,7 @@
   "scripts": {
     "build": "npm run build:page && npm run build:cli",
     "build:page": "esbuild src/index.ts --bundle --minify --outfile=dist/pointnote.js",
-    "build:cli": "esbuild src/server/cli.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/cli.js",
+    "build:cli": "esbuild src/server/cli.ts --bundle --platform=node --format=esm --target=node18 --outfile=dist/cli.js",
     "prepare": "npm run build",
     "setup": "npm run build && node dist/cli.js setup",
     "dev": "npm run build && node dist/cli.js demo",
@@ -26,7 +26,7 @@
     "zod": "4.6.7"
   },
   "engines": {
-    "node": ">=20.19"
+    "node": ">=18.17"
   },
   "bin": {
     "pointnote": "dist/cli.js"

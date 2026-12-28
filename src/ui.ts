@@ -111,7 +111,7 @@ export function mount(api: Api, onSession: (session: Session) => void): void {
       else {
         tasks = await api.saveSession({ ...recording, remarks });
         const count = tasks.length === 1 ? "1 task" : `${tasks.length} tasks`;
-        note = `${count} ready. In Claude Code, say: do my Pointnote tasks.`;
+        note = `${count} ready. In Claude Code, run /pointnote:fix or say "do my Pointnote tasks".`;
       }
     } catch (error) {
       note = error instanceof PointnoteError ? error.message : "The audio could not be processed.";

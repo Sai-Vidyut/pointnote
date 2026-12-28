@@ -71,7 +71,7 @@ function frameLevels(samples: Buffer): number[] {
  * In a noisy room this errs towards too few cuts, which loses timing but no words.
  */
 function speechLevel(levels: number[]): number {
-  const sorted = levels.toSorted((a, b) => a - b);
+  const sorted = [...levels].sort((a, b) => a - b);
   const at = (share: number) => sorted[Math.floor(share * (sorted.length - 1))] ?? 0;
   return Math.max(SILENCE, Math.min(at(0.2) * 3, at(0.95) * 0.15));
 }
