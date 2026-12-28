@@ -1,4 +1,4 @@
-import { createTranscribe } from "./api.ts";
+import { createApi } from "./api.ts";
 import { mount } from "./ui.ts";
 
 /** Fired on window with the finished Session in `detail`. */
@@ -14,7 +14,7 @@ function init(): void {
     console.error("Pointnote: add the script tag exactly as the server printed it, including data-token.");
     return;
   }
-  mount(createTranscribe(script.src, token), (session) =>
+  mount(createApi(script.src, token), (session) =>
     window.dispatchEvent(new CustomEvent(SESSION_EVENT, { detail: session })),
   );
 }

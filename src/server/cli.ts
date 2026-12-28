@@ -1,28 +1,38 @@
+#!/usr/bin/env node
 import { execFile } from "node:child_process";
-import { access, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
-import { config, loadToken } from "./config.ts";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import { config, exists, findModel, loadToken, modelPath } from "./config.ts";
 import { createPointnoteServer } from "./http.ts";
-import { BASE_EN, downloadModel } from "./model.ts";
+import { matchRemarks } from "./match.ts";
+import { createMcpServer } from "./mcp.ts";
+import { MODELS, type ModelName, downloadModel } from "./model.ts";
+import { TaskStore } from "./store.ts";
 import { transcribe } from "./whisper.ts";
 
-const exists = (path: string) => access(path).then(() => true, () => false);
+const HELP = `Usage: pointnote [command]
 
-async function setup(): Promise<void> {
-  if (await exists(config.modelPath)) {
-    console.log(`Speech model already installed: ${config.modelPath}`);
-  } else {
-    console.log("Downloading the speech model (142 MB)...");
-    await downloadModel(BASE_EN, config.modelPath);
-    console.log(`Installed: ${config.modelPath}`);
-  }
+  (none)               Start the local server and print the script tag for your app
+  demo                 Start it with a demo page
+  setup [small.en]     Download the speech model (small.en is larger and more accurate)
+  mcp                  Serve your tasks to Claude Code (Claude Code runs this itself)
+  transcribe <file>    Print what is said in a 16 kHz mono WAV file`;
+
+async function setup(name = "base.en"): Promise<void> {
+  if (!Object.hasOwn(MODELS, name)) throw new Error(`Unknown model "${name}". Use: ${Object.keys(MODELS).join(", ")}`);
+  const model = name as ModelName;
   await checkWhisper();
-  console.log("Ready.");
+  if (!(await exists(modelPath(model)))) {
+    console.log(`Downloading the ${model} speech model (${MODELS[model].size})...`);
+    await downloadModel(MODELS[model], modelPath(model));
+  }
+  console.log(`Ready, with the ${model} speech model.`);
 }
 
-/** Transcribes one file from the terminal, to try out a model or a recording. */
 async function transcribeFile(path: string): Promise<void> {
-  const remarks = await transcribe(await readFile(path), { ...config, signal: new AbortController().signal });
+  const options = { whisperPath: config.whisperPath, modelPath: await findModel(), signal: new AbortController().signal };
+  const remarks = await transcribe(await readFile(path), options);
   for (const { startMs, endMs, text } of remarks) {
     console.log(`${(startMs / 1000).toFixed(1)}s to ${(endMs / 1000).toFixed(1)}s  ${text}`);
   }
@@ -42,16 +52,19 @@ async function checkWhisper(): Promise<void> {
 
 async function serve(withDemo: boolean): Promise<void> {
   await checkWhisper();
-  if (!(await exists(config.modelPath))) throw new Error("The speech model is missing. Run: npm run setup");
-
-  const read = (path: string) => readFile(new URL(`../../${path}`, import.meta.url), "utf8");
+  const model = await findModel();
+  // Paths are relative to dist/cli.js, where this file ends up.
+  const read = (path: string) => readFile(new URL(path, import.meta.url), "utf8");
   const token = await loadToken(config.tokenPath);
+  const store = new TaskStore(config.tasksPath);
   const shutdown = new AbortController();
   const server = createPointnoteServer({
     token,
-    script: await read("dist/pointnote.js"),
-    demo: withDemo ? await read("demo/index.html") : undefined,
-    transcribe: (wav) => transcribe(wav, { ...config, signal: shutdown.signal }),
+    script: await read("pointnote.js"),
+    demo: withDemo ? await read("../demo/index.html") : undefined,
+    transcribe: (wav) => transcribe(wav, { whisperPath: config.whisperPath, modelPath: model, signal: shutdown.signal }),
+    saveSession: (session, origin) =>
+      store.add(matchRemarks(session).map(({ path, ...match }) => ({ ...match, page: origin + path }))),
   });
   server.on("error", (error: NodeJS.ErrnoException) => {
     fail(error.code === "EADDRINUSE" ? new Error(`Port ${config.port} is in use. Set POINTNOTE_PORT.`) : error);
@@ -77,8 +90,27 @@ function fail(error: unknown): void {
   process.exitCode = 1;
 }
 
-const [command, path] = process.argv.slice(2);
-if (command === "setup") setup().catch(fail);
-else if (command === "transcribe" && path) transcribeFile(path).catch(fail);
-else if (command === undefined || command === "--demo") serve(command === "--demo").catch(fail);
-else fail(`Unknown command "${command}". Use: setup, transcribe <file.wav>, --demo, or nothing.`);
+const [command, argument] = process.argv.slice(2);
+switch (command) {
+  case undefined:
+  case "demo":
+    serve(command === "demo").catch(fail);
+    break;
+  case "setup":
+    setup(argument).catch(fail);
+    break;
+  case "mcp":
+    // Standard output carries the protocol, so nothing else may be printed there.
+    void serveStdio(() => createMcpServer(new TaskStore(config.tasksPath)));
+    break;
+  case "transcribe":
+    if (argument) transcribeFile(argument).catch(fail);
+    else fail(HELP);
+    break;
+  case "help":
+  case "--help":
+    console.log(HELP);
+    break;
+  default:
+    fail(HELP);
+}

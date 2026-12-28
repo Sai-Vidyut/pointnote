@@ -14,7 +14,7 @@ export default defineConfig({
     launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
   },
   webServer: {
-    command: "node src/server/cli.ts --demo",
+    command: "node dist/cli.js demo",
     url,
     env: {
       POINTNOTE_PORT: String(port),

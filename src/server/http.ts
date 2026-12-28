@@ -1,9 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from "node:http";
-import type { Remark } from "../types.ts";
+import type { Remark, Task } from "../types.ts";
+import { type SessionInput, sessionSchema } from "./session.ts";
 
 /** A little over ten minutes of 16 kHz mono WAV. */
-const MAX_BODY_BYTES = 20 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
+const MAX_SESSION_BYTES = 5 * 1024 * 1024;
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 export interface ServerOptions {
@@ -13,6 +15,8 @@ export interface ServerOptions {
   /** Demo page to serve at "/", if any. */
   demo?: string;
   transcribe: (wav: Buffer) => Promise<Remark[]>;
+  /** Turns a session from the page at `origin` into stored tasks. */
+  saveSession: (session: SessionInput, origin: string) => Promise<Task[]>;
 }
 
 /** An error whose message is safe to show in the browser. */
@@ -24,7 +28,7 @@ class HttpError extends Error {
   }
 }
 
-export function createPointnoteServer({ token, script, demo, transcribe }: ServerOptions): Server {
+export function createPointnoteServer({ token, script, demo, transcribe, saveSession }: ServerOptions): Server {
   let busy = false;
 
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -38,7 +42,7 @@ export function createPointnoteServer({ token, script, demo, transcribe }: Serve
     }
 
     const route = `${request.method} ${request.url?.split("?")[0]}`;
-    if (route === "OPTIONS /transcribe") {
+    if (route === "OPTIONS /transcribe" || route === "OPTIONS /sessions") {
       response.setHeader("access-control-allow-methods", "POST");
       response.setHeader("access-control-allow-headers", "authorization, content-type");
       response.writeHead(204).end();
@@ -47,20 +51,30 @@ export function createPointnoteServer({ token, script, demo, transcribe }: Serve
     } else if (route === "GET /" && demo) {
       send(response, 200, "text/html", demo.replace("__POINTNOTE_TOKEN__", token));
     } else if (route === "POST /transcribe") {
-      if (!hasToken(request, token)) throw new HttpError(401, "Wrong Pointnote token. Copy the script tag again.");
-      if (request.headers["content-type"] !== "audio/wav") throw new HttpError(415, "Expected audio/wav.");
+      authorize(request, "audio/wav");
       if (busy) throw new HttpError(429, "Another recording is still being transcribed.");
       busy = true;
       try {
-        const wav = await readBody(request);
+        const wav = await readBody(request, MAX_AUDIO_BYTES);
         if (wav.toString("latin1", 0, 4) !== "RIFF") throw new HttpError(400, "That is not a WAV file.");
         send(response, 200, "application/json", JSON.stringify({ remarks: await transcribe(wav) }));
       } finally {
         busy = false;
       }
+    } else if (route === "POST /sessions") {
+      authorize(request, "application/json");
+      if (origin === undefined) throw new HttpError(400, "Sessions must come from a page.");
+      const session = sessionSchema.safeParse(parseJson(await readBody(request, MAX_SESSION_BYTES)));
+      if (!session.success) throw new HttpError(400, "That is not a Pointnote session.");
+      send(response, 200, "application/json", JSON.stringify({ tasks: await saveSession(session.data, origin) }));
     } else {
       throw new HttpError(404, "Not found.");
     }
+  }
+
+  function authorize(request: IncomingMessage, type: string): void {
+    if (!hasToken(request, token)) throw new HttpError(401, "Wrong Pointnote token. Copy the script tag again.");
+    if (request.headers["content-type"] !== type) throw new HttpError(415, `Expected ${type}.`);
   }
 
   return createServer((request, response) => {
@@ -73,7 +87,7 @@ export function createPointnoteServer({ token, script, demo, transcribe }: Serve
       if (response.headersSent) return response.destroy();
       // The rest of a refused upload is not read, so the connection cannot be reused.
       response.setHeader("connection", "close");
-      const message = known ? error.message : "Transcription failed. See the Pointnote terminal for details.";
+      const message = known ? error.message : "Something went wrong. See the Pointnote terminal for details.";
       send(response, known ? error.status : 500, "application/json", JSON.stringify({ error: message }));
     });
   });
@@ -93,15 +107,23 @@ function hasToken(request: IncomingMessage, token: string): boolean {
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-async function readBody(request: IncomingMessage): Promise<Buffer> {
+function parseJson(body: Buffer): unknown {
+  try {
+    return JSON.parse(body.toString("utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
+async function readBody(request: IncomingMessage, limit: number): Promise<Buffer> {
   const tooLarge = () => new HttpError(413, "That recording is too long. The limit is ten minutes.");
-  if (Number(request.headers["content-length"]) > MAX_BODY_BYTES) throw tooLarge();
+  if (Number(request.headers["content-length"]) > limit) throw tooLarge();
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
     request.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > MAX_BODY_BYTES) {
+      if (size > limit) {
         request.pause();
         reject(tooLarge());
       } else chunks.push(chunk);

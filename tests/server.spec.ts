@@ -23,9 +23,9 @@ const listen = (s: Server) =>
     s.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${(s.address() as AddressInfo).port}`)));
 
 /** fetch() refuses to set Host and Origin, so tests use a plain request. */
-function post(url: string, headers: Record<string, string>, body = WAV) {
+function post(url: string, headers: Record<string, string>, body = WAV, path = "/transcribe") {
   return new Promise<{ status: number; body: string; cors?: string }>((resolve, reject) => {
-    const req = httpRequest(`${url}/transcribe`, { method: "POST", headers }, (res) => {
+    const req = httpRequest(url + path, { method: "POST", headers }, (res) => {
       let text = "";
       res.on("data", (d) => (text += d));
       res.on("end", () => resolve({ status: res.statusCode!, body: text, cors: res.headers["access-control-allow-origin"] }));
@@ -38,7 +38,7 @@ function post(url: string, headers: Record<string, string>, body = WAV) {
 let url: string;
 test.beforeEach(async () => {
   work = async () => [{ text: "hi", startMs: 0, endMs: 100 }];
-  server = createPointnoteServer({ token: TOKEN, script: "", transcribe: (wav) => work(wav) });
+  server = createPointnoteServer({ token: TOKEN, script: "", transcribe: (wav) => work(wav), saveSession: async () => [] });
   url = await listen(server);
 });
 test.afterEach(() => server.close());
@@ -67,6 +67,19 @@ for (const [name, headers, status] of [
 test("refuses files that are not WAV or are too large", async () => {
   expect((await post(url, good, Buffer.from("nope"))).status).toBe(400);
   expect((await post(url, { ...good, "content-length": String(21 * 1024 * 1024) }, Buffer.alloc(0)).catch(() => ({ status: 413 }))).status).toBe(413);
+});
+
+test("accepts only well-formed sessions, from a page with the token", async () => {
+  const json = { ...good, "content-type": "application/json" };
+  const send = async (session: unknown, headers: Record<string, string> = json) =>
+    (await post(url, headers, Buffer.from(JSON.stringify(session)), "/sessions")).status;
+  const remark = { text: "Hi", startMs: 0, endMs: 1 };
+  expect(await send({ events: [], remarks: [remark] })).toBe(200);
+  expect(await send({ events: [], remarks: [{ ...remark, text: "x".repeat(5001) }] })).toBe(400);
+  expect(await send({ events: [{ type: "click" }], remarks: [] })).toBe(400);
+  expect((await post(url, json, Buffer.from("{"), "/sessions")).status).toBe(400);
+  expect(await send({ events: [], remarks: [] }, { ...json, authorization: "" })).toBe(401);
+  expect(await send({ events: [], remarks: [] }, { ...json, origin: "https://evil.example" })).toBe(403);
 });
 
 test("runs one transcription at a time and recovers after a failure without leaking details", async () => {
