@@ -6,12 +6,12 @@
 - [x] Transcribe speech locally
 - [x] Match each remark to an element
 - [x] Hand tasks to Claude Code over MCP
+- [x] Install as a Claude Code plugin
 
 ## Next
 
 - [ ] Measure speech accuracy with more voices and accents
 - [ ] Measure matching on recordings it was not tuned on
-- [ ] Publish to npm for a shorter install
 
 ## Later
 

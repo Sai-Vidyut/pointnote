@@ -12,28 +12,26 @@ Speech recognition runs on your computer with [whisper.cpp](https://github.com/g
 
 ## Install
 
-You need Node 20.19 or later, whisper.cpp and [Claude Code](https://code.claude.com/docs).
+You need [Claude Code](https://code.claude.com/docs) 2.1.275 or later, Node 18.17 or later, and whisper.cpp (`brew install whisper-cpp` on a Mac, [from source](https://github.com/ggml-org/whisper.cpp) elsewhere).
 
-```sh
-brew install whisper-cpp       # Mac. Elsewhere, build whisper.cpp from source
-git clone https://github.com/Sai-Vidyut/pointnote.git
-cd pointnote
-npm install
-npm link                       # adds the pointnote command
-pointnote setup                # downloads a speech model, 142 MB, once
-claude mcp add --scope user pointnote -- pointnote mcp
+In Claude Code:
+
 ```
+/plugin install pointnote --marketplace Sai-Vidyut/pointnote
+```
+
+If Claude Code asks you to reload plugins, do that first.
 
 ## Use it
 
-1. Run `pointnote demo` to try it on a sample page. For your own app, run `pointnote` and paste the script tag it prints into your page, in development only.
-2. Press **Record walkthrough**. Point at something and say what should change. Pause for a second between remarks.
+1. Run `/pointnote:start demo` to try it on a sample page, or `/pointnote:start` in your own project. The first time, it offers to download a speech model. In your own project, it asks before adding the script tag.
+2. Press **Record walkthrough** on the page. Point at something and say what should change. Pause for a second between remarks.
 3. Press **Stop recording** and check the list.
-4. In Claude Code, say **"do my Pointnote tasks"**.
+4. Run `/pointnote:fix`. For the demo, the tasks are listed but there is no code of yours to change.
 
 Clicks still reach your app while you record, so clicking "Delete" really deletes.
 
-If it mishears you, try the larger model with `pointnote setup small.en` (466 MB). It is used automatically once installed. Restart `pointnote` afterwards.
+If it mishears you, ask Claude Code to set up the `small.en` model (466 MB). It is used automatically after Pointnote restarts.
 
 ## Privacy and safety
 
@@ -60,10 +58,22 @@ Optional environment variables. None are secret.
 | `POINTNOTE_WHISPER` | `whisper-cli` |
 | `POINTNOTE_MODEL` | Path to a model file. By default, the most accurate one installed |
 
+## Without the plugin
+
+```sh
+git clone https://github.com/Sai-Vidyut/pointnote.git
+cd pointnote
+node dist/cli.js setup     # download the speech model
+node dist/cli.js demo      # or no argument, to get a script tag for your app
+claude mcp add --scope user pointnote -- node "$PWD/dist/cli.js" mcp
+```
+
 ## Development
+
+Needs Node 20 or later. Run `npm install`, then `npm run dev`. `dist` is committed because the plugin runs from it, so commit it together with your source changes.
 
 `npm test` runs everything with a stand-in for whisper.cpp, so it needs no model or microphone. On the first run, install the browser with `npx playwright install chromium`.
 
 [Architecture](docs/architecture.md) · [Decisions](docs/decisions.md) · [Roadmap](docs/roadmap.md)
 
-MIT licensed. Not affiliated with Anthropic.
+MIT licensed, with [third-party code](THIRD_PARTY_LICENSES.txt) bundled in `dist`. Not affiliated with Anthropic.

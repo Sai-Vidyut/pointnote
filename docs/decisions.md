@@ -21,3 +21,5 @@
 **Tasks are files, one each.** The server that adds tasks and the process Claude Code starts are separate. With one file per task they need no locking, and Claude Code can read tasks while the server is off.
 
 **Simple weights, not a language model, for matching.** It is instant, free and explainable, and close calls are passed to Claude Code, which can read the code before deciding.
+
+**The repository is the plugin, with `dist` committed.** Claude Code copies a plugin without building it, so the built files have to be there. The cost is that `dist` must be rebuilt and committed with every source change.
