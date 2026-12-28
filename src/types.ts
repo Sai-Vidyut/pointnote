@@ -47,3 +47,15 @@ export interface Session {
 
 /** The pointer half of a session, before speech is added. */
 export type Recording = Omit<Session, "remarks">;
+
+/** One remark, and the element it is most likely about. */
+export interface Task {
+  id: string;
+  remark: string;
+  /** Null when the pointer was not on anything around that time. */
+  target: ElementTarget | null;
+  /** Other elements it could be about, best first. Empty when the match is clear. */
+  alternatives: ElementTarget[];
+  /** Address of the page, without query string or hash. */
+  page: string;
+}
