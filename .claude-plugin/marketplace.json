@@ -1,0 +1,6 @@
+{
+  "name": "pointnote",
+  "owner": { "name": "Sai Vidyut C" },
+  "description": "Point at your running web app, say what's wrong, and have Claude Code fix it.",
+  "plugins": [{ "name": "pointnote", "source": "./" }]
+}
