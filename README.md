@@ -47,7 +47,7 @@ If it mishears you, try the larger model with `pointnote setup small.en` (466 MB
 - English only, and up to ten minutes per recording.
 - A full page load ends the recording. In-page route changes are fine.
 - Elements inside iframes and web components are not identified individually.
-- This is an early version. Recording is tested on macOS with Chromium-based browsers.
+- This is an early version. It has been tried by one person on a Mac, and the automated tests run in Chromium on Linux. Speech accuracy depends on your voice and microphone.
 
 ## Settings
 
